@@ -69,12 +69,17 @@ async function yukle() {
   ciz();
 }
 
+let mesgul = false;
 async function kararVer(p, kod, karar) {
+  if (mesgul || D.kararlar[`${p}:${kod}`]?.karar === karar) return;
+  mesgul = true;
+  document.querySelectorAll('[data-k]').forEach(b => b.disabled = true);
   try {
     if (BULUT) await bulut('karar', { method: 'POST', body: JSON.stringify({ pazar: p, kod, karar }) });
     else if (!(await fetch('yerel/karar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pazar: p, kod, karar }) })).ok) throw new Error('yazılamadı');
     await yukle();
   } catch (e) { alert('Karar kaydedilemedi: ' + e.message); }
+  finally { mesgul = false; ciz(); }
 }
 
 function girisEkrani() {
@@ -104,7 +109,7 @@ function ciz() {
     if (!f) return void (location.hash = 'fikirler');
     const k = D.kararlar[`${p}:${kod}`];
     m.innerHTML = `${kart(f)}<div class="sira">${[['sec', 'Seç'], ['beklet', 'Beklet'], ['reddet', 'Reddet']].map(([v, ad]) => `<button data-k="${v}" class="${k?.karar === v ? 'acik' : ''}">${ad}</button>`).join('')}</div>
-      <p class="soluk">Seçim üretim veya harcama başlatmaz; kararınız kaydedilir.</p><div class="kutu">${(D.kartlar[kod] || []).map(s => `<p>${md(s)}</p>`).join('')}</div>`;
+      <p class="soluk">${k ? '<b>✓ Kaydedildi: ' + KARAR_AD[k.karar] + '.</b> ' : ''}Seçim üretim veya harcama başlatmaz.</p><div class="kutu">${(D.kartlar[kod] || []).map(s => `<p>${md(s)}</p>`).join('')}</div>`;
     m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => kararVer(p, kod, b.dataset.k));
   } else if (sayfa === 'fikirler') {
     m.innerHTML = `<div class="sira">${['TR', 'EN'].map(x => `<button data-p="${x}" class="${x === pazar ? 'acik' : ''}">${x}</button>`).join('')}</div>${sirali(pazar).map(kart).join('')}<p class="soluk">Puan editoryal tahmindir, izlenme olasılığı değildir.</p>`;
