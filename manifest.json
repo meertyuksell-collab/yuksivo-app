@@ -1,0 +1,10 @@
+{
+  "name": "YUKSIVO",
+  "short_name": "YUKSIVO",
+  "lang": "tr",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#111110",
+  "theme_color": "#2a78d6",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
