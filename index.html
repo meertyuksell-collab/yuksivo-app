@@ -24,12 +24,26 @@ input{width:100%;margin-bottom:8px}
 .sira{display:flex;gap:8px;margin-bottom:10px}.sira button{flex:1}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--kutu);border-top:1px solid var(--cizgi);padding-bottom:env(safe-area-inset-bottom)}
 nav a{flex:1;text-align:center;padding:14px 0;color:var(--soluk);text-decoration:none}nav a.acik{color:var(--seri);font-weight:700}
+h2:first-child{margin-top:0}
+.sayilar{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+.sayilar .kutu{margin:0}.sayilar strong{display:block;font-size:28px}
+.pano{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.adim{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:6px}
+.adim.simdi{border-color:var(--seri);border-width:2px}.adim.bekler{color:var(--soluk)}
+.vurgu{border-left:4px solid var(--seri);border-radius:0 12px 12px 0}
+@media(min-width:900px){
+header,main{max-width:1200px;padding-left:216px;padding-right:24px}
+main{padding-bottom:32px}
+.pano{grid-template-columns:1.4fr 1fr 1fr}
+nav{top:0;right:auto;width:192px;flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--cizgi);padding-top:64px}
+nav a{flex:none;text-align:left;padding:12px 24px}
+}
 </style>
 </head>
 <body>
 <header><h1>YUKSIVO</h1><small id="bilgi">Yükleniyor…</small></header>
 <main id="icerik"></main>
-<nav><a href="#bugun">Bugün</a><a href="#fikirler">Fikirler</a><a href="#ekip">Ekip</a><a href="#gunluk">Günlük</a></nav>
+<nav><a href="#bugun">Pano</a><a href="#fikirler">Fikirler</a><a href="#ekip">Ekip</a><a href="#gunluk">Günlük</a></nav>
 <script src="config.js"></script>
 <script>
 const BULUT = !!AYAR.url, KARAR_AD = { sec: 'Seçildi', beklet: 'Bekletiliyor', reddet: 'Reddedildi' };
@@ -119,10 +133,25 @@ function ciz() {
     m.querySelector('input').oninput = e => { const q = e.target.value.toLocaleLowerCase('tr'); m.querySelectorAll('.kisi').forEach(k => k.hidden = !k.textContent.toLocaleLowerCase('tr').includes(q)); };
   } else if (sayfa === 'gunluk') {
     m.innerHTML = D.gunluk.map(g => `<div class="kutu"><b>${md(g.baslik)}</b>${g.alanlar.map(a => `<p>${md(a)}</p>`).join('')}</div>`).join('');
-  } else {
-    const is = D.gunluk[0]?.alanlar.find(a => a.startsWith('**Sıradaki tek iş'));
-    m.innerHTML = `<div class="kutu">${is ? md(is) : 'Kayıt yok'}</div>${['TR', 'EN'].map(x => `<h2>${x} · en yüksek puanlı</h2>${sirali(x).slice(0, 1).map(kart).join('')}`).join('')}`;
-  }
+  } else m.innerHTML = pano();
+}
+function pano() {
+  const secilen = D.fikirler.filter(f => D.kararlar[`${f.pazar}:${f.kod}`]?.karar === 'sec');
+  const bekleyen = D.fikirler.filter(f => !D.kararlar[`${f.pazar}:${f.kod}`]).sort((a, b) => b.puan - a.puan);
+  const is = D.gunluk[0]?.alanlar.find(a => a.startsWith('**Sıradaki tek iş'));
+  // ponytail: yalnız araştırma ve seçim veriden anlaşılır; sonraki adımların kaydı oluşunca buraya bağlanır
+  const bitti = [D.fikirler.length > 0, secilen.length > 0];
+  const simdi = bitti[0] ? (bitti[1] ? 2 : 1) : 0;
+  const adimlar = [['Araştırma', 'Duru'], ['Seçim', 'Mert'], ['Senaryo', 'Selin'], ['Görsel', 'Alp'], ['Ses', 'Baran'], ['Kurgu', 'Cem'], ['Kalite', 'Leyla'], ['Yayın', 'Mert']];
+  const sayi = (n, ad) => `<div class="kutu"><strong>${n}</strong><span class="soluk">${ad}</span></div>`;
+  return `<div class="sayilar">${sayi(new Set(D.fikirler.map(f => f.kod)).size, 'fikir')}${sayi(secilen.length, 'seçilen')}${sayi(bekleyen.length, 'karar bekleyen')}${sayi(0, 'yayın')}</div>
+  <div class="pano">
+   <section><h2>Senden beklenen</h2><div class="kutu vurgu">${is ? md(is) : 'Kayıt yok'}</div>
+     <h2>Seçilen fikirler</h2>${secilen.map(kart).join('') || '<div class="kutu soluk">Henüz seçim yok</div>'}
+     ${bekleyen.length ? '<h2>Karar bekleyen</h2>' + bekleyen.slice(0, 3).map(kart).join('') : ''}</section>
+   <section><h2>Üretim nerede</h2>${adimlar.map(([ad, kim], i) => `<div class="kutu adim ${i === simdi ? 'simdi' : i > simdi ? 'bekler' : ''}"><span>${i < simdi ? '✓ ' : ''}${ad}</span><small>${kim}${i === simdi ? ' · sırada' : ''}</small></div>`).join('')}</section>
+   <section><h2>Son kayıtlar</h2>${D.gunluk.slice(0, 5).map(g => `<a class="kutu fikir" href="#gunluk">${md(g.baslik)}</a>`).join('')}</section>
+  </div>`;
 }
 const hata = e => {
   if (e.message === 'giriş gerekli') return;
