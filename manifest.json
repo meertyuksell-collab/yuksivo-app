@@ -4,7 +4,14 @@
   "lang": "tr",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#111110",
-  "theme_color": "#2a78d6",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "background_color": "#0c0d12",
+  "theme_color": "#0b0c11",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

@@ -3,163 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2a78d6">
+<meta name="theme-color" content="#0b0c11">
+<title>YUKSIVO · Stüdyo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%239687ff' d='M1 4h11l8 13-6 9zM28 4h11L24 28v8H14v-9z'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg">
-<title>YUKSIVO</title>
-<style>
-:root{--bg:#f6f6f4;--kutu:#fcfcfb;--yazi:#0b0b0b;--soluk:#52514e;--cizgi:#e3e2de;--seri:#2a78d6}
-@media(prefers-color-scheme:dark){:root{--bg:#111110;--kutu:#1a1a19;--yazi:#fff;--soluk:#c3c2b7;--cizgi:#33332f;--seri:#3987e5}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--yazi);font:16px/1.5 system-ui,sans-serif}
-header,main{max-width:760px;margin:auto;padding:12px 16px}
-main{padding-bottom:90px}
-h1{margin:0;font-size:20px}h2{font-size:15px;margin:16px 0 8px}small,.soluk{color:var(--soluk)}a{color:var(--seri)}
-.kutu{background:var(--kutu);border:1px solid var(--cizgi);border-radius:12px;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}
-a.fikir{display:block;color:inherit;text-decoration:none}
-.cubuk{height:8px;background:var(--cizgi);border-radius:4px;margin-top:6px}.cubuk i{display:block;height:100%;background:var(--seri);border-radius:4px}
-button,input{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--cizgi);background:var(--kutu);color:var(--yazi);padding:8px 14px}
-button{cursor:pointer}button.acik{background:var(--seri);border-color:var(--seri);color:#fff}
-input{width:100%;margin-bottom:8px}
-.sira{display:flex;gap:8px;margin-bottom:10px}.sira button{flex:1}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--kutu);border-top:1px solid var(--cizgi);padding-bottom:env(safe-area-inset-bottom)}
-nav a{flex:1;text-align:center;padding:14px 0;color:var(--soluk);text-decoration:none}nav a.acik{color:var(--seri);font-weight:700}
-h2:first-child{margin-top:0}
-.sayilar{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
-.sayilar .kutu{margin:0}.sayilar strong{display:block;font-size:28px}
-.pano{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-.adim{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:6px}
-.adim.simdi{border-color:var(--seri);border-width:2px}.adim.bekler{color:var(--soluk)}
-.vurgu{border-left:4px solid var(--seri);border-radius:0 12px 12px 0}
-@media(min-width:900px){
-header,main{max-width:1200px;padding-left:216px;padding-right:24px}
-main{padding-bottom:32px}
-.pano{grid-template-columns:1.4fr 1fr 1fr}
-nav{top:0;right:auto;width:192px;flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--cizgi);padding-top:64px}
-nav a{flex:none;text-align:left;padding:12px 24px}
-}
-</style>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="giris.css">
 </head>
 <body>
-<header><h1>YUKSIVO</h1><small id="bilgi">Yükleniyor…</small></header>
-<main id="icerik"></main>
-<nav><a href="#bugun">Pano</a><a href="#fikirler">Fikirler</a><a href="#ekip">Ekip</a><a href="#gunluk">Günlük</a></nav>
-<script src="config.js"></script>
-<script>
-const BULUT = !!AYAR.url, KARAR_AD = { sec: 'Seçildi', beklet: 'Bekletiliyor', reddet: 'Reddedildi' };
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[\[(.+?)\]\]/g, '$1')
-  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/`(.+?)`/g, '<code>$1</code>');
-let D, pazar = 'TR';
-let oturum = JSON.parse(localStorage.oturum || 'null');
-
-async function giris(tur, govde) {
-  const r = await fetch(`${AYAR.url}/auth/v1/token?grant_type=${tur}`, { method: 'POST', headers: { apikey: AYAR.anon, 'Content-Type': 'application/json' }, body: JSON.stringify(govde) });
-  oturum = r.ok ? await r.json() : null;
-  oturum ? localStorage.oturum = JSON.stringify({ access_token: oturum.access_token, refresh_token: oturum.refresh_token }) : localStorage.removeItem('oturum');
-  return r.ok;
-}
-async function bulut(yol, ayar = {}, tekrar = true) {
-  const r = await fetch(`${AYAR.url}/rest/v1/${yol}`, { ...ayar, headers: { apikey: AYAR.anon, Authorization: 'Bearer ' + oturum?.access_token, 'Content-Type': 'application/json' } });
-  if (r.status === 401) {
-    if (tekrar && oturum && await giris('refresh_token', { refresh_token: oturum.refresh_token })) return bulut(yol, ayar, false);
-    girisEkrani(); throw new Error('giriş gerekli');
-  }
-  if (!r.ok) throw new Error(r.status);
-  return r.status === 200 ? r.json() : null;
-}
-
-async function yukle() {
-  if (BULUT) {
-    if (!oturum) return girisEkrani();
-    const [satir] = await bulut('durum?id=eq.1&select=veri');
-    if (!satir) throw new Error('bulutta veri yok, bilgisayarda eşitleme çalıştırın');
-    D = satir.veri;
-    // henüz kasaya işlenmemiş kararlar da görünsün
-    for (const k of await bulut('karar?select=pazar,kod,karar,zaman&order=zaman')) D.kararlar[`${k.pazar}:${k.kod}`] = k;
-    localStorage.veri = JSON.stringify(D);
-  } else D = await (await fetch('yerel/durum')).json();
-  ciz();
-}
-
-let mesgul = false;
-async function kararVer(p, kod, karar) {
-  if (mesgul || D.kararlar[`${p}:${kod}`]?.karar === karar) return;
-  mesgul = true;
-  document.querySelectorAll('[data-k]').forEach(b => b.disabled = true);
-  try {
-    if (BULUT) await bulut('karar', { method: 'POST', body: JSON.stringify({ pazar: p, kod, karar }) });
-    else if (!(await fetch('yerel/karar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pazar: p, kod, karar }) })).ok) throw new Error('yazılamadı');
-    await yukle();
-  } catch (e) { alert('Karar kaydedilemedi: ' + e.message); }
-  finally { mesgul = false; ciz(); }
-}
-
-function girisEkrani() {
-  $('#bilgi').textContent = 'Giriş';
-  $('#icerik').innerHTML = `<form class="kutu"><input type="email" placeholder="E-posta" autocomplete="username" required><input type="password" placeholder="Parola" autocomplete="current-password" required><button class="acik">Giriş yap</button></form>`;
-  $('form').onsubmit = async e => {
-    e.preventDefault();
-    const [email, password] = [...e.target.querySelectorAll('input')].map(i => i.value);
-    if (await giris('password', { email, password })) yukle().catch(hata); else alert('Giriş başarısız');
-  };
-}
-
-const kart = f => {
-  const k = D.kararlar[`${f.pazar}:${f.kod}`];
-  return `<a class="kutu fikir" href="#f/${f.pazar}/${f.kod}"><small>${f.kod} · ${f.pazar}${k ? ' · ' + KARAR_AD[k.karar] : ''}</small><br>${md(f.ad)}<div class="cubuk"><i style="width:${f.puan * 10}%"></i></div><small>${f.puan.toFixed(1).replace('.', ',')} / 10 · ${esc(f.liste)}</small></a>`;
-};
-const sirali = p => D.fikirler.filter(f => f.pazar === p).sort((a, b) => b.puan - a.puan);
-
-function ciz() {
-  if (!D) return;
-  const [sayfa, p, kod] = (location.hash.slice(1) || 'bugun').split('/');
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('acik', a.hash === '#' + (sayfa === 'f' ? 'fikirler' : sayfa)));
-  $('#bilgi').textContent = `Veri: ${new Date(D.zaman).toLocaleString('tr-TR')} · ${BULUT ? 'bulut' : 'yerel'}`;
-  const m = $('#icerik');
-  if (sayfa === 'f') {
-    const f = D.fikirler.find(f => f.pazar === p && f.kod === kod);
-    if (!f) return void (location.hash = 'fikirler');
-    const k = D.kararlar[`${p}:${kod}`];
-    m.innerHTML = `${kart(f)}<div class="sira">${[['sec', 'Seç'], ['beklet', 'Beklet'], ['reddet', 'Reddet']].map(([v, ad]) => `<button data-k="${v}" class="${k?.karar === v ? 'acik' : ''}">${ad}</button>`).join('')}</div>
-      <p class="soluk">${k ? '<b>✓ Kaydedildi: ' + KARAR_AD[k.karar] + '.</b> ' : ''}Seçim üretim veya harcama başlatmaz.</p><div class="kutu">${(D.kartlar[kod] || []).map(s => `<p>${md(s)}</p>`).join('')}</div>`;
-    m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => kararVer(p, kod, b.dataset.k));
-  } else if (sayfa === 'fikirler') {
-    m.innerHTML = `<div class="sira">${['TR', 'EN'].map(x => `<button data-p="${x}" class="${x === pazar ? 'acik' : ''}">${x}</button>`).join('')}</div>${sirali(pazar).map(kart).join('')}<p class="soluk">Puan editoryal tahmindir, izlenme olasılığı değildir.</p>`;
-    m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pazar = b.dataset.p; ciz(); });
-  } else if (sayfa === 'ekip') {
-    m.innerHTML = `<input placeholder="İsim veya rol ara" aria-label="Ekipte ara">${D.ekip.map(e => `<div class="kutu kisi"><b>${esc(e.ad)}</b> <small>${e.kod}</small><br>${esc(e.rol)}</div>`).join('')}`;
-    m.querySelector('input').oninput = e => { const q = e.target.value.toLocaleLowerCase('tr'); m.querySelectorAll('.kisi').forEach(k => k.hidden = !k.textContent.toLocaleLowerCase('tr').includes(q)); };
-  } else if (sayfa === 'gunluk') {
-    m.innerHTML = D.gunluk.map(g => `<div class="kutu"><b>${md(g.baslik)}</b>${g.alanlar.map(a => `<p>${md(a)}</p>`).join('')}</div>`).join('');
-  } else m.innerHTML = pano();
-}
-function pano() {
-  const secilen = D.fikirler.filter(f => D.kararlar[`${f.pazar}:${f.kod}`]?.karar === 'sec');
-  const bekleyen = D.fikirler.filter(f => !D.kararlar[`${f.pazar}:${f.kod}`]).sort((a, b) => b.puan - a.puan);
-  const is = D.gunluk[0]?.alanlar.find(a => a.startsWith('**Sıradaki tek iş'));
-  // ponytail: yalnız araştırma ve seçim veriden anlaşılır; sonraki adımların kaydı oluşunca buraya bağlanır
-  const bitti = [D.fikirler.length > 0, secilen.length > 0];
-  const simdi = bitti[0] ? (bitti[1] ? 2 : 1) : 0;
-  const adimlar = [['Araştırma', 'Duru'], ['Seçim', 'Mert'], ['Senaryo', 'Selin'], ['Görsel', 'Alp'], ['Ses', 'Baran'], ['Kurgu', 'Cem'], ['Kalite', 'Leyla'], ['Yayın', 'Mert']];
-  const sayi = (n, ad) => `<div class="kutu"><strong>${n}</strong><span class="soluk">${ad}</span></div>`;
-  return `<div class="sayilar">${sayi(new Set(D.fikirler.map(f => f.kod)).size, 'fikir')}${sayi(secilen.length, 'seçilen')}${sayi(bekleyen.length, 'karar bekleyen')}${sayi(0, 'yayın')}</div>
-  <div class="pano">
-   <section><h2>Senden beklenen</h2><div class="kutu vurgu">${is ? md(is) : 'Kayıt yok'}</div>
-     <h2>Seçilen fikirler</h2>${secilen.map(kart).join('') || '<div class="kutu soluk">Henüz seçim yok</div>'}
-     ${bekleyen.length ? '<h2>Karar bekleyen</h2>' + bekleyen.slice(0, 3).map(kart).join('') : ''}</section>
-   <section><h2>Üretim nerede</h2>${adimlar.map(([ad, kim], i) => `<div class="kutu adim ${i === simdi ? 'simdi' : i > simdi ? 'bekler' : ''}"><span>${i < simdi ? '✓ ' : ''}${ad}</span><small>${kim}${i === simdi ? ' · sırada' : ''}</small></div>`).join('')}</section>
-   <section><h2>Son kayıtlar</h2>${D.gunluk.slice(0, 5).map(g => `<a class="kutu fikir" href="#gunluk">${md(g.baslik)}</a>`).join('')}</section>
-  </div>`;
-}
-const hata = e => {
-  if (e.message === 'giriş gerekli') return;
-  if (BULUT && localStorage.veri) { D = JSON.parse(localStorage.veri); ciz(); $('#bilgi').textContent += ' · bağlantı yok, eski veri'; }
-  else $('#bilgi').textContent = 'Veri alınamadı: ' + e.message;
-};
-onhashchange = () => { ciz(); scrollTo(0, 0); };
-yukle().catch(hata);
-</script>
-</body>
-</html>
+<div id="giris" hidden><div class="gorsel"><img src="giris-kara-delik.jpg" alt=""></div><div class="form"><form id="girisform"><div class="brand"><svg viewBox="0 0 38 39" aria-hidden="true"><defs><linearGradient id="yg" x2="0.6" y2="1"><stop stop-color="#b3a3ff"/><stop offset="1" stop-color="#7355ff"/></linearGradient></defs><path d="M0 4h10l8 13-5 8z" fill="#beaeff"/><path d="M27 4h11L24 27v8l-10 4V26z" fill="url(#yg)"/><path d="M14 26l10 1v8l-10 4z" fill="#7254f4"/></svg>YUKSIVO</div><h1>Stüdyoya giriş</h1><p class="hint">Fikirlerin ve üretim kayıtların girişten sonra açılır.</p><div class="stack"><div id="girisuyari" class="uyari" role="alert" hidden></div><label class="field">E-posta<input id="eposta" type="email" autocomplete="username" inputmode="email" required></label><label class="field">Parola<span class="parola"><input id="parola" type="password" autocomplete="current-password" required><button type="button" id="goster" aria-label="Parolayı göster">Göster</button></span></label><button type="submit" class="primary" id="girisdugme">Giriş yap</button></div></form></div></div>
+<div id="shell" hidden>
+<div class="veil" data-a="menu"></div>
+<aside id="side"></aside>
+<div class="main"><header id="bar"></header><main id="page"></main></div>
+<nav id="mobile" aria-label="Mobil gezinme"></nav>
+</div>
+<dialog id="dlg" aria-labelledby="dlgtitle"></dialog>
+<div role="status" id="toast" aria-live="polite"></div>
+<script src="icons.js"></script><script src="config.js"></script><script src="giris.js"></script>
+</body></html>
