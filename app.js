@@ -59,7 +59,7 @@ const marketPick=(cl='')=>'<div class="picker '+cl+'">'+ic('Globe2',17)+pick('ma
 const empty=s=>'<div class="empty">'+ic('CircleDashed',29)+esc(s)+'</div>'
 const count=n=>n?'<span class="counter">'+n+'</span>':''
 const currencies=n=>n>999999?fmt(n/1e6)+' Mn':n>=1000?fmt(n/1000)+' B':fmt(n)
-function notify(msg){const el=$('#toast');el.textContent=msg;el.className='appear';clearTimeout(notice);notice=setTimeout(()=>el.className='',3200)}
+function notify(msg){const el=$('#toast');el.textContent=msg;if(el.showPopover){el.popover='manual';if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}el.className='appear';clearTimeout(notice);notice=setTimeout(()=>el.className='',3200)}
 function save(msg,j){
  if(msg){const row={time:at(),note:msg,title:j?.title||'Stüdyo',id:j?.id||''};db.events.unshift(row);db.events.length=Math.min(120,db.events.length);db.read=false;if(j)j.log.unshift(row)}
  try{localStorage.setItem(key,JSON.stringify(db));localOK=true}catch{localOK=false}
