@@ -43,7 +43,7 @@ const key='yuksivo.ui.v1'
 try{const ham=localStorage.getItem(key);if(ham)try{db=JSON.parse(ham)}catch{}
  if(!valid(db)){if(ham)localStorage.setItem(key+'.bozuk',ham);db=seed()}}catch{db=seed();localOK=false}
 const pages={home:['LayoutDashboard','Genel bakış'],ideas:['Lightbulb','Fikir havuzu'],studio:['Clapperboard','Üretim'],review:['CircleCheckBig','Onay merkezi'],library:['LibraryBig','Yayın arşivi'],team:['UsersRound','AI ekibi'],stats:['ChartNoAxesCombined','Performans'],academy:['FlaskConical','Akademi'],settings:['Settings','Ayarlar']}
-let page='home',tab='all',dept='all',query='',notice,active='',videoUrl='',backSearch=''
+let page='home',tab='all',dept='all',query='',notice,active='',videoUrl='',secili=null,backSearch=''
 const jobs=()=>db.jobs.filter(j=>db.market=='all'||db.market==j.m)
 const ideas=()=>jobs().filter(j=>j.st===0).sort((a,b)=>score(b)-score(a)||b.parts[1]-a.parts[1])
 const work=()=>jobs().filter(j=>j.st>0&&j.st<5)
@@ -142,8 +142,38 @@ function edit(j){
  updateGrade()
 }
 const why=['Kamera hareketi ve sahne geçişleri için sinematik klip.','Tutarlı sahne çizimleri ve sonradan hareketlendirme.','Veri ve mekanizmaları anlatmak için kodla çizilen şema.']
+// Onay, seçilen dosyanın parmak izine (sha256) bağlıdır. Başka dosya seçilince eski onay o dosya için geçerli sayılmaz.
+const onayli=(j,n)=>j.approved.includes(n)&&(!secili||secili.iz===j.dosya?.iz)
+function hedefler(j){
+ return (j.dosya?'<p class="hint">Onaylanan dosya · '+esc(j.dosya.ad)+' · '+j.dosya.iz.slice(0,8)+'</p>':'')+
+ (secili?'<p class="hint">'+(!secili.iz?'Dosya okunuyor…':'Seçilen dosya · '+esc(secili.ad)+' · '+secili.iz.slice(0,8))+(secili.iz&&j.approved.length&&secili.iz!==j.dosya?.iz?'<br><span class="orange">Bu dosya henüz onaylanmadı. Önceki onay bu dosya için geçerli değil.</span>':'')+'</p>':'')+j.nets.map(n=>{
+ let yes=onayli(j,n),pub=j.published[n]
+ return '<section class="box"><div class="spread"><span class="row">'+net(n)+n+' '+j.m+'</span>'+tag(pub?'Yayında':yes?'Onaylandı':'Karar bekliyor',pub||yes?'var(--good)':'var(--orange)')+'</div>'+(pub?'<div class="hint">'+fmt(pub.views)+' görüntülenme · '+esc(pub.time)+'</div>':'')+'<div class="actions">'+(pub||yes?btn(pub?'Ölçümü güncelle':'Yayını kaydet','publish',n):btn(ic('Check',17)+'Sürümü onayla','approve',n,'primary'))+'</div></section>'
+ }).join('')
+}
+async function dosyaSec(j,f){
+ const s=secili={id:j.id,ad:f.name,iz:''}
+ if(videoUrl)URL.revokeObjectURL(videoUrl)
+ videoUrl=URL.createObjectURL(f);$('#player').src=videoUrl;$('#player').hidden=false;$('#hedefler').innerHTML=hedefler(j)
+ try{const h=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());s.iz=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+ catch{if(secili===s){secili=null;notify('Dosya okunamadı. Yeniden seç.')}}
+ if((secili===s||!secili)&&active===j.id&&$('#hedefler'))$('#hedefler').innerHTML=hedefler(j)
+}
+function onayla(j,n){
+ if(!secili||secili.id!==j.id)return notify('Önce onaylayacağın video dosyasını seç.')
+ if(!secili.iz)return notify('Dosya okunuyor, birazdan yeniden dene.')
+ if(secili.iz!==j.dosya?.iz){
+  if(Object.keys(j.published).length)return notify('Bu sürüm yayımlandı. Farklı dosya onaylanamaz.')
+  if(j.approved.length){j.approved=[];j.v++;j.st=5;save('Dosya değişti · önceki onaylar sıfırlandı',j)}
+  j.dosya={ad:secili.ad,iz:secili.iz}
+ }
+ if(!j.approved.includes(n))j.approved.push(n)
+ if(j.approved.length===j.nets.length)j.st=6
+ save(n+' '+j.m+' · v'+j.v+' onaylandı · '+j.dosya.ad+' · '+j.dosya.iz.slice(0,8),j);draw();detail(j)
+}
 function detail(j){
  active=j.id
+ if(secili&&secili.id!==j.id)secili=null
  const id=j.id,live=j.st>0&&j.st<5
  let actions='',more=''
  if(!j.st){actions=ib('Trash2','remove','Fikri sil',id)+btn('Düzenle','edit',id)+btn(ic('Clapperboard',17)+'Üretime al','start',id,'primary')}
@@ -152,10 +182,7 @@ function detail(j){
  actions=btn(j.st==1?'Fikirlere döndür':'Önceki aşama','prev',id)+btn(j.st==4?'Onaya sun':STAGES[j.st+1]+' aşamasına geç','next',id,'primary')
  }
  if(j.st>=5){
- more='<div class="stack"><h3>Yayın hedefleri · v'+j.v+'</h3>'+(j.st<7?'<p class="hint">Önizleme için kendi video dosyanı seç. Dosya yalnızca bu ekranda oynatılır. Onaylar paylaşım başlatmaz.</p><input type="file" accept="video/*" id="media"><video class="reviewvideo" id="player" controls playsinline hidden></video>':'')+j.nets.map(n=>{
- let yes=j.approved.includes(n),pub=j.published[n]
- return '<section class="box"><div class="spread"><span class="row">'+net(n)+n+' '+j.m+'</span>'+tag(pub?'Yayında':yes?'Onaylandı':'Karar bekliyor',pub||yes?'var(--good)':'var(--orange)')+'</div>'+(pub?'<div class="hint">'+fmt(pub.views)+' görüntülenme · '+esc(pub.time)+'</div>':'')+'<div class="actions">'+(yes?btn(pub?'Ölçümü güncelle':'Yayını kaydet','publish',n):btn(ic('Check',17)+'Sürümü onayla','approve',n,'primary'))+'</div></section>'
- }).join('')+'</div>'
+ more='<div class="stack"><h3>Yayın hedefleri · v'+j.v+'</h3>'+(j.st<7?'<p class="hint">Önizleme için kendi video dosyanı seç. Dosya yalnızca bu ekranda oynatılır. Onay yalnızca seçtiğin dosya için geçerlidir ve paylaşım başlatmaz.</p><input type="file" accept="video/*" id="media"><video class="reviewvideo" id="player" controls playsinline hidden></video>':'')+'<div class="stack" id="hedefler">'+hedefler(j)+'</div></div>'
  if(!Object.keys(j.published).length)actions=btn('Revizyon iste','revise',id)
  }
  openDlg(STAGES[j.st]+' · '+j.m,cover(j,false)+'<section><div class="row wrap">'+tag(j.demo?'Örnek içerik':(j.cat||'Kendi fikrim'))+j.nets.map(net).join('')+flag(j.m)+'<small>'+j.d+' sn · v'+j.v+'</small></div><h2 class="title">'+esc(j.title)+'</h2></section>'+
@@ -166,6 +193,7 @@ function detail(j){
  (j.st<5?more+'<div class="actions">'+actions+'</div>':'')+
  '<details><summary>Potansiyel · '+points(j)+'/10</summary><div class="stack box">'+criteria.map((s,i)=>'<div class="spread txt">'+s+'<b>'+(j.parts[i]===null?'—':fmt(j.parts[i]))+' / '+fmt(max[i])+'</b></div>').join('')+'<p class="hint">Kapsam %'+Math.round(10*max.reduce((s,v,i)=>s+(j.parts[i]==null?0:v),0))+' · '+esc(j.demo?'Temsili puanlar. Gerçek araştırma bekleniyor.':j.source||'Kanıt kaydedilmedi.')+'</p></div></details>'+
  (j.st>=5&&j.task?'<p class="txt">Teslim notu · '+esc(j.task)+'</p>':'')+(j.log.length?'<section><h3>Geçmiş</h3>'+historyView(j.log)+'</section>':''))
+ if(secili&&videoUrl&&j.st>=5&&j.st<7){$('#player').src=videoUrl;$('#player').hidden=false}
 }
 const historyView=arr=>arr.map(e=>'<div class="history"><small>'+esc(e.time)+' · '+esc(e.title)+'</small><p>'+esc(e.note)+'</p></div>').join('')
 function showSearch(q){
@@ -184,7 +212,7 @@ function md(){
 function validLog(a){return Array.isArray(a)&&a.every(x=>x&&['title','time','note','id'].every(k=>typeof x[k]=='string'))}
 function valid(d){
 const int=(n,l,h)=>Number.isInteger(n)&&n>=l&&n<=h
-return d?.version===1&&['all',...MS].includes(d.market)&&validLog(d.events)&&Array.isArray(d.jobs)&&new Set(d.jobs.map(j=>j.id)).size===d.jobs.length&&d.jobs.every(j=>j&&typeof j.id=='string'&&/^[a-zA-Z0-9-]+$/.test(j.id)&&typeof j.title=='string'&&MS.includes(j.m)&&int(j.st,0,7)&&int(j.art,0,8)&&int(j.v,1,1e6)&&int(j.owner,0,46)&&int(j.d,1,59)&&int(j.t,0,2)&&Array.isArray(j.nets)&&j.nets.length>0&&j.nets.every(v=>NETS.includes(v))&&Array.isArray(j.approved)&&j.approved.every(v=>j.nets.includes(v))&&j.published&&Object.keys(j.published).every(n=>j.approved.includes(n)&&int(j.published[n].views,0,1e12))&&Array.isArray(j.parts)&&j.parts.length==5&&j.parts.every((p,i)=>p===null||Number.isFinite(p)&&p>=0&&p<=max[i])&&validLog(j.log))
+return d?.version===1&&['all',...MS].includes(d.market)&&validLog(d.events)&&Array.isArray(d.jobs)&&new Set(d.jobs.map(j=>j.id)).size===d.jobs.length&&d.jobs.every(j=>j&&typeof j.id=='string'&&/^[a-zA-Z0-9-]+$/.test(j.id)&&typeof j.title=='string'&&MS.includes(j.m)&&int(j.st,0,7)&&int(j.art,0,8)&&int(j.v,1,1e6)&&int(j.owner,0,46)&&int(j.d,1,59)&&int(j.t,0,2)&&Array.isArray(j.nets)&&j.nets.length>0&&j.nets.every(v=>NETS.includes(v))&&Array.isArray(j.approved)&&j.approved.every(v=>j.nets.includes(v))&&j.published&&Object.keys(j.published).every(n=>j.approved.includes(n)&&int(j.published[n].views,0,1e12))&&Array.isArray(j.parts)&&j.parts.length==5&&j.parts.every((p,i)=>p===null||Number.isFinite(p)&&p>=0&&p<=max[i])&&validLog(j.log)&&(j.dosya===undefined||typeof j.dosya?.ad=='string'&&/^[0-9a-f]{64}$/.test(j.dosya.iz)))
 }
 function confirmBox(title,txt,action,label){openDlg(title,'<p class="txt">'+esc(txt)+'</p><div class="actions">'+btn('Vazgeç','close','','soft')+btn(label,action,'','primary')+'</div>')}
 function move(j,st){j.st=st;j.owner=owners[st];save(STAGES[st]+' · '+TEAM[j.owner].name+' sorumlu',j);closeDlg();draw();notify(STAGES[st]+' · '+TEAM[j.owner].name)}
@@ -208,7 +236,7 @@ function action(a,id){
   j.owner=Number(value('owner'));j.task=value('task')
   if(a=='task'){save('Görev güncellendi · '+TEAM[j.owner].name,j);closeDlg();draw();notify('Görev kaydedildi')}
   else{if(j.task)save('Teslim · '+j.task,j);move(j,j.st+(a=='next'?1:-1))}break
- case 'approve':if(!j.approved.includes(id))j.approved.push(id);if(j.approved.length===j.nets.length)j.st=6;save(id+' '+j.m+' · v'+j.v+' onaylandı',j);draw();detail(j);break
+ case 'approve':onayla(j,id);break
  case 'revise':openDlg('Revizyon iste',form('reviseform','<p class="txt">Yeni sürüm için eski onaylar sıfırlanır.</p>'+field('İlgili aşama',pick('revisionStage',[[1,'Senaryo'],[2,'Animasyon'],[3,'Kurgu']].map(([k,v])=>[String(k),v]),'3','Aşama'))+field('Zaman kodu ve değişiklik','<textarea id="note" required maxlength="1200" rows="4" placeholder="00.08 · Kamera hareketini yavaşlat."></textarea>'),'Revizyona gönder'));break
  case 'publish':{
  let pub=j.published[id]
@@ -243,11 +271,11 @@ document.addEventListener('change',async e=>{
  const x=e.target
  if(x.id.startsWith('market')){db.market=x.value;save();draw()}
  if(x.id=='dept'){dept=x.value;$('#peoplelist').innerHTML=people()}
- if(x.id=='media'&&x.files[0]){if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(x.files[0]);$('#player').src=videoUrl;$('#player').hidden=false}
+ if(x.id=='media'&&x.files[0]){const j=db.jobs.find(v=>v.id==active);if(j)await dosyaSec(j,x.files[0])}
  if(x.id=='import'&&x.files[0]){
  try{if(x.files[0].size>10000000)throw Error();let d=JSON.parse(await x.files[0].text());if(!valid(d))throw Error();imported=d;confirmBox('Yedeği yükle',d.jobs.length+' kayıt mevcut stüdyo verilerinin yerini alacak.','restoreOk','Yükle')}catch{notify('Geçersiz veya çok büyük yedek.')}x.value=''}
 })
-$('#dlg').addEventListener('close',()=>{if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl=''}})
+$('#dlg').addEventListener('close',()=>{secili=null;if(videoUrl){URL.revokeObjectURL(videoUrl);videoUrl=''}})
 document.addEventListener('submit',e=>{
  e.preventDefault();const j=db.jobs.find(x=>x.id==active)
  if(e.target.id=='ideaform'){
@@ -259,7 +287,7 @@ document.addEventListener('submit',e=>{
  if(db.market!=n.m)db.market='all'
  save(j?'Fikir güncellendi':'Yeni fikir eklendi',n);go('ideas');detail(n)
  }
- if(e.target.id=='reviseform'&&value('note')){j.v++;j.note=value('note');j.approved=[];save('Revizyon · '+j.note,j);move(j,+value('revisionStage'))}
+ if(e.target.id=='reviseform'&&value('note')){j.v++;j.note=value('note');j.approved=[];delete j.dosya;save('Revizyon · '+j.note,j);move(j,+value('revisionStage'))}
  if(e.target.id=='pubform'){
  const n=value('network'),date=value('date'),url=value('url')
  if(!/^https?:\/\//i.test(url)||new Date(date).getTime()>Date.now()){$('#issue').textContent='Geçerli bir bağlantı ve geçmiş bir zaman gir.';return}
