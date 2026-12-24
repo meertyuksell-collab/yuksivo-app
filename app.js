@@ -79,6 +79,7 @@ function draw(){
 }
 function intro(title,sub,act=''){return '<div class="intro spread"><div class="grow"><h1>'+title+'</h1><p>'+sub+'</p></div><div class="actions">'+act+'</div></div>'}
 const newBtn=()=>btn(ic('Plus',18)+'Yeni fikir','new','','primary')
+const aiBtn=()=>window.BULUT?btn('<span class="vio">'+ic('Sparkles',18)+'</span>Yeni fikir AI','ai'):''
 function chart(vals,c,n){
  let p=vals.map((v,i)=>[i*11,38-32*(v-Math.min(...vals))/Math.max(1,Math.max(...vals)-Math.min(...vals))])
  let path='M'+p[0];for(let i=1;i<p.length;i++){let a=p[i-1],b=p[i];path+=' C'+(a[0]+4)+','+a[1]+' '+(b[0]-4)+','+b[1]+' '+b}
@@ -99,7 +100,7 @@ function panel(title,list,to){return '<section class="panel '+to+'"><div class="
 function home(){return intro('Merhaba, Mert',ic('CalendarDays',16)+day(new Date()),marketPick()+newBtn())+stats()+'<section class="section"><div class="sectionhd spread"><h2><span class="vio">'+ic('Sparkles',21)+'</span>Öne çıkan fikirler</h2>'+marketPick('mobilepick')+btn('Tümünü gör','go','ideas','link')+'</div><div class="cards homecards">'+(ideas().slice(0,3).map(card).join('')||empty('Yeni bir fikir ekle.'))+'</div></section><div class="bottom">'+panel('Üretim akışı',work().slice(0,3),'studio')+panel('Onay bekleyenler',approvals().slice(0,3),'review')+'</div>'}
 const tabs=opts=>'<div class="tabs">'+opts.map(([v,t])=>btn(t,'tab',v,v==tab?'sel':'')).join('')+'</div>'
 function ideaPage(){let arr=ideas().filter(j=>tab=='all'||tab=='saved'&&j.fav||String(j.t)==tab)
-return intro('Fikir havuzu','Puanlar editoryal önceliği gösterir.',newBtn())+'<div class="filterbar">'+tabs([['all','Tümü'],['saved','Kaydedilenler'],...TOOLS.map((s,i)=>[String(i),s])])+marketPick()+'</div><div class="cards">'+(arr.map(card).join('')||empty('Bu filtrede fikir yok.'))+'</div>'}
+return intro('Fikir havuzu','Puanlar editoryal önceliği gösterir.',newBtn()+aiBtn())+'<div class="filterbar">'+tabs([['all','Tümü'],['saved','Kaydedilenler'],...TOOLS.map((s,i)=>[String(i),s])])+marketPick()+'</div><div class="cards">'+(arr.map(card).join('')||empty('Bu filtrede fikir yok.'))+'</div>'}
 function studio(){return intro('Üretim','Görevi açarak sorumlusunu ve aşamasını güncelle.',marketPick())+'<div class="cards boardgrid">'+[[1],[2],[3,4]].map((st,i)=>{let arr=work().filter(j=>st.includes(j.st));return '<section class="board"><h3 class="spread">'+['Senaryo','Animasyon','Kurgu ve kalite'][i]+tag(arr.length)+'</h3>'+(arr.map(item).join('')||empty('Henüz görev yok.'))+'</section>'}).join('')+'</div><div class="section">'+btn('Fikir havuzunu aç','go','ideas','primary')+'</div>'}
 function reviewPage(){return intro('Onay merkezi','Her yayın hedefi ve video sürümü ayrı onaylanır.',marketPick())+'<section class="panel review">'+(approvals().map(item).join('')||empty('Onay bekleyen video yok.'))+'</section>'}
 function library(){return intro('Yayın arşivi','Yayını elle doğrulanan videolar',marketPick())+'<section class="panel">'+(pubs().map(item).join('')||empty('Henüz yayın kaydı yok.'))+'</section>'}
@@ -200,6 +201,43 @@ function showSearch(q){
  let arr=db.jobs.filter(j=>matches(j.title+' '+j.m,q)),members=TEAM.filter(x=>matches(x.name+' '+x.role+' '+x.id,q))
  $('#results').innerHTML=arr.map(item).join('')+members.map(person).join('')||empty('Sonuç yok.')
 }
+// Yeni fikir AI: istek ortak kayda yazılır, bilgisayardaki app/arastir.js araştırır, fikirler kasadan gelir
+const AIADIM=['Son bir ayda çok izlenenlere bakılıyor','Yeni fikirler yazılıyor','Benzer videolarla karşılaştırılıyor','Fikirler havuza ekleniyor']
+const AIHATA={7:'YouTube verisi alınamadı. Bilgisayarının internet bağlantısını kontrol edip tekrar dene.',8:'Bilgisayarındaki Claude yanıt vermedi. Oturumu kapanmış veya kullanım hakkı dolmuş olabilir.',9:'Araştırma tamamlanamadı. Biraz sonra tekrar dene.'}
+let aiSaat
+async function ai(){
+ if(!db.istek||db.istek.bitti){
+ aiPencere(0)
+ let d;try{d=await BULUT.arastirma()}catch{closeDlg();return notify('Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.')}
+ db.istek={no:Math.floor(d.surum/10)+1,zaman:Date.now()};save()
+ }
+ aiBak(true)
+}
+async function aiBak(ac){
+ clearTimeout(aiSaat)
+ if(!db.istek||db.istek.bitti)return
+ let d;try{d=await BULUT.arastirma()}catch{}
+ const no=db.istek.no,son=d?Math.floor(d.surum/10):0,adim=son==no?d.surum%10:son>no?5:0 // son>no: başka cihazdan yeni istek başlamış, bu bitmiş
+ if(adim>=5){
+ try{if(adim==5)await BULUT.kasa()}catch{aiSaat=setTimeout(aiBak,5000);return}
+ const yeni=db.jobs.filter(j=>j.istek==no),sonuc=adim==5?yeni.length+' yeni fikir havuza eklendi.':AIHATA[adim]
+ db.istek={no,bitti:true};save('Yeni fikir AI · '+sonuc)
+ if($('#dlg').open&&!$('#aidurum'))notify(sonuc) // başka pencere açıksa araya girme
+ else aiSonuc(yeni,sonuc)
+ return
+ }
+ if(ac===true||$('#dlg').open&&$('#aidurum'))aiPencere(adim,!adim&&d&&Date.now()-new Date(d.zaman)>180000)
+ aiSaat=setTimeout(aiBak,3000)
+}
+function aiPencere(adim,kapali){
+ const su=Math.max(1,adim),govde=kapali?'<div class="empty">'+ic('Monitor',29)+'Bilgisayarın kapalı görünüyor. İsteğin kaydedildi, bilgisayar açılınca araştırma kendiliğinden başlar.</div>'
+ :'<div class="box stack">'+AIADIM.map((s,i)=>'<div class="row txt'+(i<su?'':' muted')+'"><span class="'+(i+1<su?'aitamam':i+1==su?'aidon':'')+'">'+ic(i+1<su?'Check':i+1==su?'Loader':'CircleDashed',18)+'</span>'+s+'</div>').join('')+'</div><p class="hint">Genelde 2 dakika sürer. Pencereyi kapatabilirsin, fikirler hazır olunca burada açılır.</p>'
+ if(!$('#dlg').open||!$('#aidurum'))openDlg('Yeni fikirler araştırılıyor','<div id="aidurum" class="stack" role="status"></div>')
+ const e=$('#aidurum');if(e.dataset.adim!=adim+'|'+!!kapali){e.dataset.adim=adim+'|'+!!kapali;e.innerHTML=govde}
+}
+function aiSonuc(yeni,sonuc){
+ openDlg(yeni.length?'Yeni fikirler hazır':'Yeni fikir AI','<div id="aidurum" class="stack"><p class="txt">'+esc(sonuc)+(yeni.length?' Ayrıntısını görmek istediğine dokun.':'')+'</p>'+(yeni.length?'<div class="box">'+yeni.map(j=>btn(thumb(j)+'<div class="grow"><span class="ititle">'+esc(j.title)+'</span><small>'+esc(j.hook)+'</small></div>'+tag(points(j)+'/10'),'detail',j.id,'item')).join('')+'</div>':'')+'<div class="actions">'+btn('Kapat','close')+btn(ic('Sparkles',17)+(yeni.length?'Yeniden araştır':'Tekrar dene'),'ai','','primary')+'</div></div>')
+}
 function atlas(){
  let lead=ideas()[0]
  openDlg('Atlas · Günlük özet','<div class="row"><span class="orb">'+ic('Sparkles')+'</span><div><b>Merhaba, Mert</b><div class="hint">Paneldeki kayıtlardan hazırlanan özet</div></div></div><p class="txt">'+esc(day(new Date()))+' · '+(db.market=='all'?'Tüm pazarlar':db.market)+'</p><div class="stack">'+(lead?'<div class="box"><h3>En yüksek puanlı fikir</h3>'+item(lead)+'<p class="txt">'+esc(TOOLS[lead.t])+' · '+why[lead.t]+'</p></div>':'')+'<div class="reply">'+work().length+' video üretimde. '+approvals().length+' video onay ve yayın sırasında. '+(approvals().length?'Önce bekleyen sürümleri incele.':lead?'Sıradaki fikri inceleyebilirsin.':'Yeni bir fikir ekleyebilirsin.')+'</div>'+btn('Onay merkezini aç','go','review')+btn('Üretim akışını gör','go','studio')+btn('Obsidian raporunu indir','md','','primary')+'</div><p class="hint">Bu özet tarayıcıda hazırlanır. Harici AI servisi bağlı değil.</p>')
@@ -226,6 +264,7 @@ function action(a,id){
  case 'tab':tab=id;draw();break
  case 'detail':detail(j);break
  case 'new':edit();break
+ case 'ai':ai();break
  case 'edit':edit(j);break
  case 'atlas':atlas();document.body.classList.remove('showmenu');break
  case 'remove':confirmBox('Fikri sil','“'+j.title+'” havuzdan silinecek.','delete','Sil');break
@@ -302,6 +341,7 @@ function kasaAl(){
  if(db.kasa&&KASA.every(k=>alinan.includes(k.id)))return
  db.jobs.unshift(...yeni);db.kasa=[...new Set([...alinan,...KASA.map(k=>k.id)])];save()
 }
-window.addEventListener('storage',e=>{if(e.key==key&&e.newValue){try{let d=JSON.parse(e.newValue);if(valid(d)){db=d;closeDlg();draw();notify('Diğer sekmedeki kayıtlar yüklendi.')}}catch{}}})
+window.addEventListener('storage',e=>{if(e.key==key&&e.newValue){try{let d=JSON.parse(e.newValue);if(valid(d)){db=d;closeDlg();draw();notify('Diğer sekmedeki kayıtlar yüklendi.');aiBak()}}catch{}}})
 kasaAl()
 draw()
+aiBak()

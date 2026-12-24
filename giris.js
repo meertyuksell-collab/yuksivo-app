@@ -36,6 +36,9 @@ const uzak=async()=>(await api('ad=eq.kayit&select=veri,surum'))[0]
 const METIN={tamam:'Tüm değişiklikler kaydedildi',bekle:'Kaydediliyor…',hata:'Bağlantı bekleniyor · değişiklikler bu cihazda',oturum:'Oturum kapandı · sayfayı yenileyip giriş yap'}
 const BULUT=window.BULUT={durum:'tamam',bekliyor,metin:()=>METIN[BULUT.durum],
  kaydet(){localStorage.setItem(BEKLIYOR,'1');goster('bekle');clearTimeout(zaman);zaman=setTimeout(gonder,700)},
+ // "Yeni fikir AI": kasa satırında surum araştırmanın adımı, zaman bilgisayarın son sinyali (app/arastir.js)
+ arastirma:async()=>(await api('ad=eq.kasa&select=surum,zaman'))[0],
+ async kasa(){window.KASA=(await api('ad=eq.kasa&select=veri'))[0].veri;kasaAl();draw()},
  async cikis(){
   clearTimeout(zaman)
   await fetch(A.url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:A.anon,Authorization:'Bearer '+oturum.access_token}}).catch(()=>{})
